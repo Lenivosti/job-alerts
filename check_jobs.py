@@ -323,6 +323,34 @@ def fetch_eightfold(company):
     return jobs
 
 
+def fetch_epam(company):
+    """EPAM: сайт берёт вакансии из своего API поиска. Ищем по каждому ключевому
+    слову (параметр q), до 50 самых релевантных результатов на слово."""
+    api = "https://careers.epam.com/api/jobs/v2/search/careers-i18n"
+    headers = {**HEADERS, "Accept": "application/json"}
+    jobs, seen_keys = [], set()
+    for kw in company.get("keywords", []):
+        params = {"from": 0, "size": 50, "lang": "en", "websiteLocale": "en-us",
+                  "sortBy": "relevance;relocation=asc", "q": kw}
+        resp = requests.get(api, params=params, headers=headers, timeout=20)
+        resp.raise_for_status()
+        for j in (resp.json().get("data") or {}).get("jobs", []):
+            key = j.get("_key") or j.get("uid")
+            if not key or key in seen_keys:
+                continue
+            seen_keys.add(key)
+            title = j.get("name", "")
+            countries = j.get("country") or []
+            if isinstance(countries, list) and countries:
+                names = [c if isinstance(c, str) else c.get("name", "") for c in countries]
+                title = f"{title} ({', '.join(n for n in names if n)})"
+            path = (j.get("seo") or {}).get("url") or f"/en/vacancy/{key}"
+            jobs.append((title, f"https://careers.epam.com{path}"))
+        time.sleep(0.3)
+    print(f"[INFO] {company['name']} (epam): найдено по ключевым словам {len(jobs)} вакансий")
+    return jobs
+
+
 def fetch_html(url):
     headers = {
         **HEADERS,
@@ -351,6 +379,7 @@ FETCHERS = {
     "workable": lambda c: fetch_workable(c["slug"]),
     "workday": lambda c: fetch_workday(c),
     "eightfold": lambda c: fetch_eightfold(c),
+    "epam": lambda c: fetch_epam(c),
     "html": lambda c: fetch_html(c["url"]),
 }
 
