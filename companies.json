@@ -449,8 +449,7 @@
   },
   {
     "name": "Wrike",
-    "type": "html",
-    "url": "https://www.wrike.com/jobs/",
+    "type": "greenhouse",
     "keywords": [
       "offsite",
       "operations manager",
@@ -501,7 +500,8 @@
       "corporate events",
       "global events",
       "team events"
-    ]
+    ],
+    "slug": "wrike"
   },
   {
     "name": "Fyul",
