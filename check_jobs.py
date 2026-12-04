@@ -96,8 +96,15 @@ def matches_keywords(text, keywords):
     return _contains_any(text, keywords)
 
 
+ALLOW_FILE = "allow_keywords.json"
+ALLOW = []
+
+
 def is_excluded(text, excludes):
-    """Слово-исключение в названии побеждает любое ключевое слово."""
+    """Слово-исключение в названии побеждает любое ключевое слово,
+    кроме фраз из allow_keywords.json: они спасают вакансию от стоп-слов."""
+    if ALLOW and _contains_any(text, ALLOW):
+        return False
     return _contains_any(text, excludes)
 
 
@@ -174,10 +181,9 @@ def _get_with_eu_fallback(urls):
 
 
 def fetch_greenhouse(slug):
-    resp = _get_with_eu_fallback([
-        f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs",
-        f"https://boards-api.eu.greenhouse.io/v1/boards/{slug}/jobs",
-    ])
+    # Один адрес API обслуживает и американские, и европейские доски Greenhouse
+    resp = requests.get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs", headers=HEADERS, timeout=20)
+    resp.raise_for_status()
     data = resp.json()
     jobs = []
     for job in data.get("jobs", []):
@@ -351,6 +357,22 @@ def fetch_epam(company):
     return jobs
 
 
+def fetch_embedded_json(company):
+    """Сайты, которые вшивают список вакансий в страницу как данные (например, Automattic):
+    ищем пары "title" и "slug" и собираем ссылку из link_prefix + slug."""
+    resp = requests.get(company["url"], headers={**HEADERS, "Accept": "text/html"}, timeout=20)
+    resp.raise_for_status()
+    text = resp.text.replace("\\/", "/").replace('\\"', '"')
+    jobs, seen_slugs = [], set()
+    for title, slug in re.findall(r'"title":"([^"]+)","slug":"([^"]+)"', text):
+        if slug in seen_slugs:
+            continue
+        seen_slugs.add(slug)
+        jobs.append((html.unescape(title), company["link_prefix"] + slug + "/"))
+    print(f"[INFO] {company['name']} (embedded): найдено {len(jobs)} вакансий на странице")
+    return jobs
+
+
 def fetch_html(url):
     headers = {
         **HEADERS,
@@ -380,6 +402,7 @@ FETCHERS = {
     "workday": lambda c: fetch_workday(c),
     "eightfold": lambda c: fetch_eightfold(c),
     "epam": lambda c: fetch_epam(c),
+    "embedded_json": lambda c: fetch_embedded_json(c),
     "html": lambda c: fetch_html(c["url"]),
 }
 
@@ -388,6 +411,7 @@ def main():
     companies = load_json(COMPANIES_FILE, [])
     seen = load_json(STATE_FILE, {})
     global_excludes = load_json(EXCLUDE_FILE, [])
+    ALLOW[:] = load_json(ALLOW_FILE, [])
 
     new_findings = []
     excluded_count = 0
