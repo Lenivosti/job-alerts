@@ -18,4 +18,4 @@ Add two repository secrets in Settings → Secrets and variables → Actions:
 - `TELEGRAM_BOT_TOKEN` — token from @BotFather
 - `TELEGRAM_CHAT_ID` — your personal chat ID
 
-To add or remove companies or tune keywords, edit `companies.json`; exclusion words live in `exclude_keywords.json`.
+To add or remove companies or tune keywords, edit `companies.json`; exclusion words live in `exclude_keywords.json`, and phrases in `allow_keywords.json` override them.
